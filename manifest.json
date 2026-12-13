@@ -1,0 +1,38 @@
+{
+ "id": "/tasbih-app/",
+ "name": "مسبحة صوتية",
+ "short_name": "مسبحة صوتية",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "/tasbih-app/",
+ "scope": "/tasbih-app/",
+ "display": "standalone",
+ "background_color": "#101714",
+ "theme_color": "#1f6f52",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مسبحة صوتية</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6f52">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="مسبحة إلكترونية لعدّ الأذكار. تعدّ باللمس على الدائرة أو بنطق الذكر بصوتك. Arabic tasbih dhikr counter with tap and voice counting.">
+<style>
+:root{--bg:#f4f1e8;--fg:#1d2b24;--card:#fff;--acc:#1f6f52;--mut:#6b756f}
+@media (prefers-color-scheme:dark){:root{--bg:#101714;--fg:#eaf1ec;--card:#1b2621;--acc:#3fae84;--mut:#98a69e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,"Segoe UI",Tahoma,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:20px 16px;display:flex;flex-direction:column;gap:14px;align-items:center}
+select,input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--mut);border-radius:12px;padding:10px 14px}
+.row{display:flex;gap:8px;width:100%}.row>*{flex:1;min-width:0}
+#tap{width:240px;height:240px;border-radius:50%;border:8px solid var(--acc);font-size:72px;font-weight:700;touch-action:manipulation}
+#phrase{font-size:28px;margin:0}
+#mic{width:100%;background:var(--acc);color:#fff;border:0;font-size:18px;padding:14px}
+p{margin:0;color:var(--mut);min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<div class="row"><select id="sel" aria-label="الذكر"></select><select id="goal" aria-label="الهدف"><option value="33">33</option><option value="100">100</option><option value="0">مفتوح</option></select></div>
+<input id="custom" placeholder="اكتب ذكر تاني..." hidden style="width:100%">
+<h1 id="phrase"></h1>
+<button id="tap" aria-label="عدّ">0</button>
+<p id="msg" aria-live="polite"></p>
+<button id="mic" hidden>🎙️ ابدأ العد بالصوت</button>
+<p id="heard"></p>
+<div class="row"><button id="undo">−1 تصحيح</button><button id="reset">تصفير</button></div>
+<section style="width:100%;border:1px solid var(--mut);border-radius:12px;padding:14px;margin-top:8px;background:var(--card)">
+<b>ادعم التطبيق 🤍</b>
+<p>لو حابب تدعم، حوّل بـ InstaPay أو فودافون كاش على الرقم:</p>
+<div dir="ltr" style="font-size:24px;font-weight:700;margin:8px 0;user-select:all">01098372126</div>
+<button id="copy">نسخ الرقم</button>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const list=["سبحان الله","الحمد لله","لا إله إلا الله","الله أكبر","أستغفر الله","سبحان الله وبحمده","اللهم صل على محمد"];
+let counts={},custom="",buf="";
+try{const s=JSON.parse(localStorage.getItem("tasbih-app")||"{}");counts=s.counts||{};custom=s.custom||""}catch(e){}
+for(const d of list)$("sel").add(new Option(d,d));
+$("sel").add(new Option("ذكر تاني…",""));
+$("custom").value=custom;
+const phrase=()=>$("sel").value||$("custom").value.trim();
+const norm=t=>t.normalize("NFKC").replace(/[ً-ٰٟـ]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/[^ء-ي]/g,"");
+function match(prev,text,target){
+  if(!target)return[0,""];
+  let s=prev+norm(text),n=0,i;
+  while((i=s.indexOf(target))>-1){n++;s=s.slice(i+target.length)}
+  return[n,target.length>1?s.slice(1-target.length):""];
+}
+function show(){
+  const p=phrase(),c=counts[p]||0,g=+$("goal").value;
+  $("phrase").textContent=p||"اكتب الذكر";
+  $("tap").textContent=c;
+  $("msg").textContent=g&&c>=g?"تم "+g+" ✓ تقبّل الله":"";
+  $("custom").hidden=$("sel").value!=="";
+}
+function add(n){
+  const p=phrase();if(!p||!n)return;
+  const c=counts[p]||0,g=+$("goal").value;
+  counts[p]=Math.max(0,c+n);
+  if(g&&c<g&&counts[p]>=g&&navigator.vibrate)navigator.vibrate(400);
+  save();show();
+}
+function save(){try{localStorage.setItem("tasbih-app",JSON.stringify({counts,custom:$("custom").value}))}catch(e){}}
+$("tap").onclick=()=>add(1);
+$("undo").onclick=()=>add(-1);
+$("reset").onclick=()=>{counts[phrase()]=0;buf="";save();show()};
+$("sel").onchange=$("custom").oninput=()=>{buf="";save();show()};
+$("goal").onchange=show;
+show();
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR)$("heard").textContent="العد بالصوت مش متاح في المتصفح ده. جرّب Chrome، أو عدّ باللمس.";
+else{
+  const mic=$("mic");mic.hidden=false;
+  const r=new SR();r.lang="ar-EG";
+  let on=false,lock=null;
+  const ui=()=>mic.textContent=on?"⏹️ بسمعك… دوس للإيقاف":"🎙️ ابدأ العد بالصوت";
+  const stop=()=>{on=false;r.abort();lock?.release().catch(()=>{});lock=null;ui()};
+  r.onresult=e=>{const text=e.results[e.results.length-1][0].transcript;const[n,rest]=match(buf,text,norm(phrase()));buf=rest;$("heard").textContent=text;add(n)};
+  r.onerror=e=>{if(["not-allowed","service-not-allowed","audio-capture","network","language-not-supported"].includes(e.error)){stop();$("heard").textContent="المايك أو الإنترنت فيه مشكلة ("+e.error+")"}};
+  r.onend=()=>{if(on)setTimeout(()=>{if(on)try{r.start()}catch(e){}},200)};
+  const awake=async()=>{try{lock=await navigator.wakeLock.request("screen")}catch(e){}};
+  mic.onclick=()=>{if(on)return stop();on=true;buf="";ui();try{r.start()}catch(e){}awake()};
+  document.addEventListener("visibilitychange",()=>{if(document.hidden&&on)stop()});
+}
+$("copy").onclick=()=>navigator.clipboard.writeText("01098372126").then(()=>$("copy").textContent="اتنسخ ✓").catch(()=>$("copy").textContent="دوس مطوّل على الرقم وانسخه");
+</script>
+</body>
+</html>
